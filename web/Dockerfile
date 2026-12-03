@@ -26,7 +26,8 @@ RUN npm run build --workspace web
 # CSP connect-src must allow the PostHog host the app was built with. The app
 # falls back to the default origin in the Caddyfile when the host is empty.
 RUN origin="$(node -e 'const host = (process.env.VITE_POSTHOG_HOST ?? "").trim() || "https://eu.i.posthog.com"; const url = new URL(host); if (url.protocol !== "https:") throw new Error("VITE_POSTHOG_HOST must use https"); process.stdout.write(url.origin);')" \
-    && sed "s|https://eu\.i\.posthog\.com|${origin}|" web/Caddyfile > web/Caddyfile.built
+    && grep -qF "https://eu.i.posthog.com" web/Caddyfile \
+    && sed "s|https://eu\.i\.posthog\.com|${origin}|g" web/Caddyfile > web/Caddyfile.built
 
 # caddy:2.11.9-alpine
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
