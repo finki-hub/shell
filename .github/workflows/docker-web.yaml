@@ -19,4 +19,5 @@ jobs:
       build-args: |
         VITE_POSTHOG_KEY=${{ vars.VITE_POSTHOG_KEY }}
         VITE_POSTHOG_HOST=${{ vars.VITE_POSTHOG_HOST }}
+        APP_REVISION=${{ github.sha }}
     secrets: inherit

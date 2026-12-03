@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { defaultAnalyticsHost } from '@/lib/analytics';
+
 import caddyfile from '../Caddyfile?raw';
+import dockerfile from '../Dockerfile?raw';
 
 const policy = /Content-Security-Policy "(?<policy>[^"]+)"/u.exec(caddyfile)
   ?.groups?.['policy'];
@@ -26,8 +29,20 @@ describe('Caddy Content Security Policy', () => {
       'https://challenges.cloudflare.com',
       'https://eu.i.posthog.com',
     ]);
+    expect(directives.get('connect-src')).toContain(defaultAnalyticsHost);
     expect(directives.get('frame-ancestors')).toEqual(["'none'"]);
     expect(directives.get('object-src')).toEqual(["'none'"]);
     expect(directives.get('base-uri')).toEqual(["'none'"]);
+  });
+
+  it('rewrites the PostHog origin to the host the image was built with', () => {
+    expect(dockerfile).toContain(`|| "${defaultAnalyticsHost}"`);
+    expect(dockerfile).toContain(
+      String.raw`sed "s|https://eu\.i\.posthog\.com|`,
+    );
+    expect(dockerfile).toContain('web/Caddyfile > web/Caddyfile.built');
+    expect(dockerfile).toContain(
+      'COPY --from=build --chmod=644 /repo/web/Caddyfile.built /etc/caddy/Caddyfile',
+    );
   });
 });
