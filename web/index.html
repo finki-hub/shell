@@ -3,8 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
+    <link href="/favicon-96x96.png" rel="icon" sizes="96x96" type="image/png" />
     <link href="/favicon.ico" rel="icon" sizes="32x32" />
     <link href="/apple-touch-icon.png" rel="apple-touch-icon" sizes="180x180" />
+    <link href="/site.webmanifest" rel="manifest" />
     <meta content="width=device-width, initial-scale=1.0" name="viewport" />
     <meta
       content="__LOCALIZED_DESCRIPTION__"
@@ -18,25 +20,49 @@
     />
     <meta content="website" property="og:type" />
     <meta content="https://shell.finki-hub.com" property="og:url" />
+    <meta content="__LOCALIZED_AUTHOR__" property="og:site_name" />
     <meta content="__LOCALIZED_LOCALE__" property="og:locale" />
     <meta
-      content="https://shell.finki-hub.com/apple-touch-icon.png"
+      content="https://shell.finki-hub.com/og-image.png"
       property="og:image"
     />
-    <meta content="summary" name="twitter:card" />
+    <meta content="1200" property="og:image:width" />
+    <meta content="630" property="og:image:height" />
+    <meta content="__LOCALIZED_TITLE__" property="og:image:alt" />
+    <meta content="summary_large_image" name="twitter:card" />
     <meta content="__LOCALIZED_TITLE__" name="twitter:title" />
     <meta
       content="__LOCALIZED_DESCRIPTION__"
       name="twitter:description"
     />
     <meta
-      content="https://shell.finki-hub.com/apple-touch-icon.png"
+      content="https://shell.finki-hub.com/og-image.png"
       name="twitter:image"
     />
     <meta content="#0a0a0a" name="theme-color" />
     <link href="https://shell.finki-hub.com" rel="canonical" />
     <title>__LOCALIZED_TITLE__</title>
     <script src="/theme.js"></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "ФИНКИ Хаб / Школка",
+        "alternateName": "FINKI Hub / Shell",
+        "url": "https://shell.finki-hub.com/",
+        "inLanguage": "mk",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Linux",
+        "browserRequirements": "Requires JavaScript",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+        "publisher": {
+          "@type": "Organization",
+          "@id": "https://finki-hub.com/#organization",
+          "name": "ФИНКИ Хаб",
+          "url": "https://finki-hub.com/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 import { localizeHtml } from './src/lib/page-metadata.ts';
 
@@ -8,6 +9,23 @@ const config = {
   plugins: [
     react(),
     tailwindcss(),
+    {
+      // The server answers unknown paths with 404.html and a 404 status.
+      apply: 'build',
+      name: 'not-found-page',
+      writeBundle: (options, bundle) => {
+        const index = bundle['index.html'];
+        if (index?.type !== 'asset' || !options.dir) return;
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- Vite's own output directory.
+        writeFileSync(
+          join(options.dir, '404.html'),
+          String(index.source).replace(
+            '<head>',
+            '<head>\n    <meta name="robots" content="noindex" />',
+          ),
+        );
+      },
+    },
     {
       name: 'localized-page-metadata',
       transformIndexHtml: {

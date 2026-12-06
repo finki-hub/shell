@@ -3,11 +3,7 @@
 	admin off
 }
 
-:{$HOST_PORT:8080} {
-	bind 127.0.0.1
-
-	encode gzip
-
+(security_headers) {
 	header {
 		Content-Security-Policy "default-src 'self'; base-uri 'none'; connect-src 'self' https://challenges.cloudflare.com https://eu.i.posthog.com; form-action 'self'; frame-ancestors 'none'; frame-src https://challenges.cloudflare.com; img-src 'self' data:; object-src 'none'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'"
 		Referrer-Policy "no-referrer"
@@ -15,6 +11,14 @@
 		X-Frame-Options "DENY"
 		-Server
 	}
+}
+
+:{$HOST_PORT:8080} {
+	bind 127.0.0.1
+
+	encode gzip
+
+	import security_headers
 
 	handle /config.json {
 		header Content-Type application/json
@@ -37,7 +41,14 @@
 
 	handle {
 		root * /srv
-		try_files {path} /index.html
+		file_server
+	}
+
+	# The app has a single page; any other path is a real 404.
+	handle_errors 404 {
+		import security_headers
+		root * /srv
+		rewrite * /404.html
 		file_server
 	}
 
