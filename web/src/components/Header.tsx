@@ -75,6 +75,8 @@ export const Header = ({
         <a
           className="shrink-0"
           href="https://finki-hub.com"
+          rel="noreferrer"
+          target="_blank"
         >
           <img
             alt={t.brand}
