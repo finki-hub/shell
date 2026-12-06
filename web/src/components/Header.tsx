@@ -72,11 +72,18 @@ export const Header = ({
   return (
     <header className="border-b">
       <div className="container mx-auto flex min-h-16 flex-wrap items-center gap-3 py-3 lg:h-16 lg:flex-nowrap lg:py-0">
-        <img
-          alt={t.brand}
-          className="h-9 w-9 shrink-0 object-contain sm:h-12 sm:w-12"
-          src="/logo.png"
-        />
+        <a
+          className="shrink-0"
+          href="https://finki-hub.com"
+          rel="noreferrer"
+          target="_blank"
+        >
+          <img
+            alt={t.brand}
+            className="block h-9 w-9 object-contain sm:h-12 sm:w-12"
+            src="/logo.png"
+          />
+        </a>
         <h1 className="min-w-0 flex-1 text-base font-bold leading-tight tracking-tight sm:text-xl md:order-last md:basis-full lg:order-none lg:basis-auto">
           {t.brand} / {t.title}
         </h1>

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /hub/
+Disallow: /user/
+
+Sitemap: https://shell.finki-hub.com/sitemap.xml
