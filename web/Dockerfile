@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # node:26.13.0
-FROM node:26.13.1@sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996 AS build
+FROM node:26.14.0@sha256:7cac8c49096be811e6fd4b965ace0998580f863837b09ad882cc236c461ac48a AS build
 WORKDIR /repo
 
 COPY package.json package-lock.json ./
