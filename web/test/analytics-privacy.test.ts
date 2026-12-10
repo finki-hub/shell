@@ -74,36 +74,27 @@ describe('browser analytics privacy boundary', () => {
 
     expect(loads).toBe(1);
     expect(initialization.value?.key).toBe('configured');
-    expect(initialization.value?.options.api_host).toBe(
-      'https://eu.i.posthog.com',
-    );
-    expect(initialization.value?.options.autocapture).toBe(false);
-    expect(initialization.value?.options.advanced_disable_flags).toBe(true);
-    expect(initialization.value?.options.capture_dead_clicks).toBe(false);
-    expect(initialization.value?.options.capture_exceptions).toBe(false);
-    expect(initialization.value?.options.capture_heatmaps).toBe(false);
-    expect(initialization.value?.options.capture_pageleave).toBe(false);
-    expect(initialization.value?.options.capture_pageview).toBe(false);
-    expect(initialization.value?.options.capture_performance).toBe(false);
-    expect(
-      initialization.value?.options.disable_external_dependency_loading,
-    ).toBe(true);
-    expect(initialization.value?.options.disable_persistence).toBe(true);
-    expect(initialization.value?.options.persistence).toBe('memory');
-    expect(initialization.value?.options.respect_dnt).toBe(true);
-    expect(initialization.value?.options.disable_session_recording).toBe(true);
-    expect(initialization.value?.options.enable_recording_console_log).toBe(
-      false,
-    );
-    expect(initialization.value?.options.mask_all_element_attributes).toBe(
-      true,
-    );
-    expect(initialization.value?.options.mask_all_text).toBe(true);
-    expect(initialization.value?.options.rageclick).toBe(false);
-    expect(
-      initialization.value?.options.session_recording?.captureCanvas
-        ?.recordCanvas,
-    ).toBe(false);
+    expect(initialization.value?.options).toMatchObject({
+      advanced_disable_flags: true,
+      api_host: 'https://eu.i.posthog.com',
+      autocapture: false,
+      capture_dead_clicks: false,
+      capture_exceptions: false,
+      capture_heatmaps: false,
+      capture_pageleave: false,
+      capture_pageview: false,
+      capture_performance: false,
+      disable_external_dependency_loading: true,
+      disable_persistence: true,
+      disable_session_recording: true,
+      enable_recording_console_log: false,
+      mask_all_element_attributes: true,
+      mask_all_text: true,
+      persistence: 'memory',
+      rageclick: false,
+      respect_dnt: true,
+      session_recording: { captureCanvas: { recordCanvas: false } },
+    });
     expect(calls).toHaveLength(2);
     for (const call of calls) {
       expect(call.eventName).toBe('lab_protocol_failure');

@@ -56,6 +56,27 @@ export const isChallengeConfigured = async (
   return sitekey !== null;
 };
 
+const resolveNonce = async (
+  attempt: ReturnType<typeof createTurnstileAttempt>,
+  {
+    action,
+    environmentToken,
+    issued,
+    signal,
+  }: {
+    readonly action: ChallengeAction;
+    readonly environmentToken: null | string;
+    readonly issued: null | string;
+    readonly signal: AbortSignal | undefined;
+  },
+): Promise<null | string> => {
+  if (issued !== null) return issued;
+  const requested = await attempt.waitFor(
+    requestNonce(action, environmentToken, signal),
+  );
+  return requested.kind === 'aborted' ? null : requested.value;
+};
+
 export const solveChallenge = async (
   action: ChallengeAction,
   {
@@ -92,18 +113,12 @@ export const solveChallenge = async (
     return null;
   }
 
-  let nonce: null | string = issued;
-  if (nonce === null) {
-    const requested = await attempt.waitFor(
-      requestNonce(action, environmentToken, signal),
-    );
-    if (requested.kind === 'aborted') {
-      host?.release();
-      attempt.dispose();
-      return null;
-    }
-    nonce = requested.value;
-  }
+  const nonce = await resolveNonce(attempt, {
+    action,
+    environmentToken,
+    issued,
+    signal,
+  });
 
   const renderTarget = target ?? host?.target;
   if (
