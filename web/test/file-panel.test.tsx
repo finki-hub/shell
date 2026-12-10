@@ -150,15 +150,19 @@ const flush = async (): Promise<void> => {
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
 };
 
-const resetRuntime = (): void => {
+const rewindRuntime = (): void => {
   runtime.cursor = 0;
+};
+
+const resetRuntime = (): void => {
+  rewindRuntime();
   runtime.effects.length = 0;
   runtime.refs.length = 0;
   runtime.states.length = 0;
 };
 
 const useRenderedFiles = (refreshStorage: () => void) => {
-  runtime.cursor = 0;
+  rewindRuntime();
   return useFiles({
     markActive: vi.fn(),
     refreshStorage,
@@ -185,7 +189,7 @@ describe('file panel model', () => {
     const onSettled = vi.fn();
     const setTransferring = vi.fn<(transferring: boolean) => void>();
     const useRenderedQueue = () => {
-      runtime.cursor = 0;
+      rewindRuntime();
       return useUploadQueue({
         directory: () => directory,
         onSettled,
@@ -468,7 +472,7 @@ describe('file panel regression contracts', () => {
     services.uploadFile.mockReturnValueOnce(first.promise);
     const onSettled = vi.fn();
     const useRenderedQueue = () => {
-      runtime.cursor = 0;
+      rewindRuntime();
       return useUploadQueue({
         directory: () => '',
         onSettled,

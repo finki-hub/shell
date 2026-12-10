@@ -80,6 +80,11 @@ export const Lab = () => {
   const running = status === 'running';
   const loading = !running && status !== 'ended';
   const full = storage !== null && running && isStorageFull(storage);
+  const [previousFull, setPreviousFull] = useState(full);
+  if (full !== previousFull) {
+    setPreviousFull(full);
+    if (!full) setDismissedStorage(false);
+  }
   const files = useFiles({
     markActive,
     refreshStorage,
@@ -114,10 +119,6 @@ export const Lab = () => {
       updateMainUploadToast(upload, uploadIds, t);
     }
   }, [files.uploads, t]);
-
-  useEffect(() => {
-    if (!full) setDismissedStorage(false);
-  }, [full]);
 
   useLayoutEffect(() => {
     fitTerminal();
