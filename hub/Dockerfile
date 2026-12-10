@@ -5,7 +5,7 @@ FROM ubuntu:26.10@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf439986
 FROM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
 
 # Python 3.14.10 (Debian trixie)
-FROM python:3.14.10-trixie@sha256:40bc16b613d4d54b03d301542b3123b855b167a66436bfdc91004e46d3a64043 AS builder
+FROM python:3.14.10-trixie@sha256:3c38ffc2e3964fa70b617e37f659fbfe6efc6bc6cebf3d5124afb6a7415d9163 AS builder
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 
@@ -26,7 +26,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && uv pip install --python /app/.venv/bin/python --no-deps --no-build /wheels/*.whl
 
 # Python 3.14.10 (Debian trixie)
-FROM python:3.14.10-trixie@sha256:40bc16b613d4d54b03d301542b3123b855b167a66436bfdc91004e46d3a64043 AS final
+FROM python:3.14.10-trixie@sha256:3c38ffc2e3964fa70b617e37f659fbfe6efc6bc6cebf3d5124afb6a7415d9163 AS final
 
 # Seed homes from the Ubuntu lab image\'s /etc/skel.
 COPY --from=skel /etc/skel /opt/skel
