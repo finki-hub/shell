@@ -41,14 +41,14 @@ def username_for_token(token: str) -> str:
 class EnvironmentTokenAuthenticator(Authenticator):  # type: ignore[misc] # jupyterhub ships no type information
     async def authenticate(
         self,
-        handler: RequestHandler,  # ruff: ignore[unused-method-argument] - the base signature is fixed
-        data: dict[str, Any] | None,  # ruff: ignore[unused-method-argument]
+        handler: RequestHandler,  # ruff: ignore[unused-method-parameter] - the base signature is fixed
+        data: dict[str, Any] | None,  # ruff: ignore[unused-method-parameter]
     ) -> None:
         logger.warning("authenticate() reached unexpectedly; refusing")
 
     def get_handlers(
         self,
-        app: Any,  # ruff: ignore[any-type, unused-method-argument] - JupyterHub hands over its application object
+        app: Any,  # ruff: ignore[any-type, unused-method-parameter] - JupyterHub hands over its application object
     ) -> list[tuple[str, type[RequestHandler]]]:
         # Lazy import avoids the handlers/auth circular dependency.
         from shell_hub import handlers  # ruff: ignore[import-outside-top-level]

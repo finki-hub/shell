@@ -104,7 +104,7 @@ def docker_reasons(client_factory: Callable[[], DockerPing]) -> list[str]:
     """Return daemon failures as readiness reasons instead of raising."""
     try:
         client_factory().ping()
-    except Exception as exc:  # ruff: ignore[blind-except] - any daemon failure is one reason
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception] - any daemon failure is one reason
         return [f"docker-unavailable: {type(exc).__name__}"]
     return []
 
