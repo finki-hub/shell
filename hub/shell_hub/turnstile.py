@@ -62,7 +62,7 @@ async def siteverify(
             timeout=SITEVERIFY_TIMEOUT_S,
         )
         body = response.json()
-    except Exception as exc:  # ruff: ignore[blind-except] - any transport or decode failure is one verdict
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception] - any transport or decode failure is one verdict
         return SiteverifyResult(success=False, transport_error=type(exc).__name__)
     if not isinstance(body, dict):
         return SiteverifyResult(success=False, transport_error="malformed-response")
