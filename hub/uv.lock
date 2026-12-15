@@ -670,7 +670,7 @@ wheels = [
 
 [[package]]
 name = "jupyterhub-idle-culler"
-version = "2.0.0"
+version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "packaging" },
@@ -678,9 +678,9 @@ dependencies = [
     { name = "tornado" },
     { name = "traitlets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/82/f7aa3b53f1c63fb2fe845572cb9aff68a3ebd36d899f704e85caecc462a9/jupyterhub_idle_culler-2.0.0.tar.gz", hash = "sha256:a377454a115eb04da9beec5f8e9b20023f94f0259c12f1a590c44122d4bebd0b", size = 22893, upload-time = "2026-06-16T19:18:13.829Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e5/36/ec106f67e1b10ccbe9e80ac32b5545fcf17d9a23ba2134a469b395d788a1/jupyterhub_idle_culler-2.1.0.tar.gz", hash = "sha256:9f841cac5cb98242e645244cff5ce938f3d79eacd0a38391975c24b970b625d0", size = 22869, upload-time = "2026-12-11T20:54:24.451Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/47/77/00af75bea2ed7a191349f7d2c84fcfc626c5c6a544607177f092b488bbab/jupyterhub_idle_culler-2.0.0-py3-none-any.whl", hash = "sha256:3273b865404f07ce20dc1f4526208e3d7941a2dfb82bf0bbe822724010a18509", size = 16678, upload-time = "2026-06-16T19:18:12.635Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/f2/97af2120e04f97494f858eba583ce94000ff4363f838a011be922eccd962/jupyterhub_idle_culler-2.1.0-py3-none-any.whl", hash = "sha256:2f32c2cdad2402b6dcaa1ec06b58428aed2190ab2ffac277c79dcc502b1e0287", size = 15342, upload-time = "2026-12-11T20:54:23.108Z" },
 ]
 
 [[package]]
@@ -1350,7 +1350,7 @@ requires-dist = [
     { name = "dockerspawner", specifier = "==14.0.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "jupyterhub", specifier = ">=6.2.0,<6.3" },
-    { name = "jupyterhub-idle-culler", specifier = ">=2.0.0" },
+    { name = "jupyterhub-idle-culler", specifier = ">=2.1.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-settings", specifier = ">=2.16.4" },
     { name = "requests", specifier = ">=2.34.2" },
