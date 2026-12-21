@@ -860,7 +860,7 @@ wheels = [
 
 [[package]]
 name = "jupyterhub"
-version = "6.2.0"
+version = "6.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiodns" },
@@ -876,15 +876,16 @@ dependencies = [
     { name = "prometheus-client" },
     { name = "psutil", marker = "sys_platform == 'win32'" },
     { name = "pydantic" },
+    { name = "pyjwt" },
     { name = "python-dateutil" },
     { name = "requests" },
     { name = "sqlalchemy" },
     { name = "tornado" },
     { name = "traitlets" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/1c/1a27edef8afa8f6b74576e2b3775b576c1921c299dffae8c066f400903ad/jupyterhub-6.2.0.tar.gz", hash = "sha256:9b610f59dab1d53ffab52c7f3905d43a4582ced7724ac27f67882be60131d5d7", size = 19337538, upload-time = "2026-11-05T19:37:09.714Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a1/00/2f11fc0cc1305f9bf55e5c994f9eb33a9832a09f2c091117ba0537576867/jupyterhub-6.3.0.tar.gz", hash = "sha256:0cdca2d0acfe39c8f957d6a8b5c709b2d9e9706d3a38dedcbaab65dde55a3522", size = 19362297, upload-time = "2026-12-15T22:24:13.973Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3d/e0/8ccfa8427554bd00cd228de0c1136d0324392ae9bce7ca2430bcaef0833d/jupyterhub-6.2.0-py3-none-any.whl", hash = "sha256:cf40c31c39785a98113e4b38a041fd9fedc02127a9f06fd340d55fff11e79824", size = 15389496, upload-time = "2026-11-05T19:37:06.312Z" },
+    { url = "https://files.pythonhosted.org/packages/36/ea/f7521a7d739d896016192d38d61589d03c8c99525fbfee1d04e4a647118a/jupyterhub-6.3.0-py3-none-any.whl", hash = "sha256:ce81c3d06a4619585816a60f2743cfcfc0c237c2266c12f26e4ff22387f6a4c1", size = 15395723, upload-time = "2026-12-15T22:24:11.337Z" },
 ]
 
 [[package]]
@@ -1477,6 +1478,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pyjwt"
+version = "2.15.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/43/ea/5194e52748b0da83d71e082d75496eaec6e58f419f5e184786ded517e6a9/pyjwt-2.15.1.tar.gz", hash = "sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8", size = 121252, upload-time = "2026-09-28T18:40:42.598Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/50/ca/44de4e75f8aadc457f0634be3b542815078ded46dca30efb960edeecad6e/pyjwt-2.15.1-py3-none-any.whl", hash = "sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193", size = 33860, upload-time = "2026-09-28T18:40:41.429Z" },
+]
+
+[[package]]
 name = "pytest"
 version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1763,7 +1773,7 @@ requires-dist = [
     { name = "jupyter-archive", specifier = "==3.5.1" },
     { name = "jupyter-server", specifier = "==2.21.2" },
     { name = "jupyter-server-terminals", specifier = "==0.5.4" },
-    { name = "jupyterhub", specifier = "==6.2.0" },
+    { name = "jupyterhub", specifier = "==6.3.0" },
 ]
 
 [package.metadata.requires-dev]
