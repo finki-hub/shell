@@ -7,7 +7,7 @@ dependencies = [
     "docker==7.2.0",
     "dockerspawner==14.0.0",
     "httpx>=0.29.0",
-    "jupyterhub>=6.2.0,<6.3",
+    "jupyterhub>=6.3.0,<6.4",
     "jupyterhub-idle-culler>=2.1.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
