@@ -97,7 +97,7 @@ const eventProperties = (
 ): null | Properties => {
   switch (event) {
     case '$exception':
-      return sanitizeException(input);
+      return sanitizeException(input, location.origin);
     case '$pageview': {
       const page = pageProperties(input);
       const kind = input['referrer_kind'];

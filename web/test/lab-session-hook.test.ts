@@ -290,6 +290,54 @@ describe('useLabSession bootstrap', () => {
     expect(analytics.captureLabStartFailed).not.toHaveBeenCalled();
   });
 
+  it('reports why the terminal of a new start failed', async () => {
+    await startHook();
+    const { callbacks } = services.startTerminal.mock
+      .calls[0]?.[0] as StartTerminalInput;
+
+    callbacks.onEnd(
+      { message: null, reason: 'unreachable' },
+      { kind: 'network' },
+    );
+
+    expect(analytics.captureLabStartFailed).toHaveBeenCalledExactlyOnceWith(
+      'network',
+    );
+    expect(renderHook().end?.reason).toBe('unreachable');
+  });
+
+  it('does not count a failed storage poll as a failed start', async () => {
+    await startHook();
+    const { callbacks } = services.startTerminal.mock
+      .calls[0]?.[0] as StartTerminalInput;
+    const { onResult } = services.createStoragePoller.mock.calls[0]?.[0] as {
+      readonly onResult: (result: unknown) => void;
+    };
+
+    onResult({ failure: { kind: 'network' }, kind: 'failed' });
+
+    expect(renderHook().end?.reason).toBe('unreachable');
+    expect(analytics.captureLabStartFailed).not.toHaveBeenCalled();
+    callbacks.onStatus('running');
+    expect(analytics.captureLabStarted).toHaveBeenCalledOnce();
+  });
+
+  it('counts a terminal that is ready during a discard', async () => {
+    const discard = Promise.withResolvers<boolean>();
+    services.discardEnvironment.mockReturnValueOnce(discard.promise);
+    await startHook();
+    const { callbacks } = services.startTerminal.mock
+      .calls[0]?.[0] as StartTerminalInput;
+    const replacement = renderHook().startFresh();
+
+    callbacks.onStatus('running');
+
+    expect(analytics.captureLabStarted).toHaveBeenCalledOnce();
+    expect(renderHook().status).toBe('deleting');
+    discard.resolve(false);
+    await expect(replacement).resolves.toBe(false);
+  });
+
   it.each([
     [{ kind: 'network' }, 'network'],
     [{ kind: 'malformed' }, 'unknown'],

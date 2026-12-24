@@ -29,6 +29,11 @@ const listOf = (properties: null | Record<string, unknown>) =>
     }>
   )[0];
 
+const functionsOf = (stack: string, message?: string): undefined | unknown[] =>
+  listOf(
+    describeError(errorWith(stack, message), ORIGIN),
+  )?.stacktrace?.frames.map((frame) => frame['function']);
+
 describe('describeError', () => {
   it('sends the type and own frames of a V8 stack, oldest first', () => {
     const result = describeError(
@@ -75,7 +80,7 @@ describe('describeError', () => {
         },
       ],
     });
-    expect(sanitizeException(result ?? {})).toEqual(result);
+    expect(sanitizeException(result ?? {}, ORIGIN)).toEqual(result);
   });
 
   it('reads Firefox and Safari stacks and hides unusual function names', () => {
@@ -106,6 +111,59 @@ describe('describeError', () => {
     ).toEqual(['real']);
   });
 
+  it.each([
+    ['a changed name', `Error: ${PRIVATE}\n    at real (${SCRIPT}:2:2)`],
+    ['the message alone', `${PRIVATE}\n    at real (${SCRIPT}:2:2)`],
+    ['no header', `real@${SCRIPT}:2:2`],
+  ])('reads a stack with %s', (_, stack) => {
+    expect(functionsOf(stack)).toEqual(['real']);
+  });
+
+  it('keeps Firefox frames whose URL contains the message', () => {
+    for (const message of ['assets', '//site.example', 'static', 'x: y'])
+      expect(functionsOf(`run@${SCRIPT}:1:2\n`, message)).toEqual(['run']);
+  });
+
+  it('reads the function name in front of the location', () => {
+    expect(
+      functionsOf(
+        [
+          'TypeError: x',
+          `    at httpRequest (${SCRIPT}:1:1)`,
+          `    at async https_run (${SCRIPT}:1:2)`,
+          `    at new Http (${SCRIPT}:1:3)`,
+          `    at async ${SCRIPT}:1:4`,
+          `    at ${SCRIPT}:1:5`,
+        ].join('\n'),
+        'x',
+      ),
+    ).toEqual(['?', '?', 'Http', 'https_run', 'httpRequest']);
+    expect(functionsOf(`httpFailure@${SCRIPT}:1:1`)).toEqual(['httpFailure']);
+  });
+
+  it.each([
+    `at run (https://other.example${new URL(SCRIPT).pathname}:1:1)`,
+    `at run (https://other.example/a.js?u=${SCRIPT}:1:1)`,
+    `at run (https://other.example/a.js?u=@${SCRIPT}:1:1)`,
+    `at eval (eval at run (${SCRIPT}:1:1), <anonymous>:1:1)`,
+    `at run (blob:${SCRIPT}:1:1)`,
+    `at run (${ORIGIN}/other/a.js:1:1)`,
+    `run@https://other.example/a.js?u=@${SCRIPT}:1:1`,
+    `run@${SCRIPT} line 3 > eval:1:1`,
+  ])('rejects the frame %s', (line) => {
+    expect(describeError(errorWith(line), ORIGIN)).toBeNull();
+  });
+
+  it('survives fields that are not strings', () => {
+    const error = {
+      message: 1,
+      name: { toString: () => PRIVATE },
+      stack: `run@${SCRIPT}:1:1`,
+    } as unknown as Error;
+
+    expect(listOf(describeError(error, ORIGIN))?.type).toBe('Error');
+  });
+
   it('drops errors without an own frame and keeps those without a stack', () => {
     expect(
       describeError(
@@ -128,7 +186,7 @@ describe('describeError', () => {
 
 describe('sanitizeException', () => {
   it('rebuilds the exception and drops foreign or malformed fields', () => {
-    const result = sanitizeException({
+    const input = {
       $exception_fingerprint: PRIVATE,
       $exception_list: [
         {
@@ -150,16 +208,38 @@ describe('sanitizeException', () => {
         { type: PRIVATE },
       ],
       $exception_message: PRIVATE,
-    });
+    };
+    const result = sanitizeException(input, ORIGIN);
 
     expect(listOf(result)?.stacktrace?.frames).toHaveLength(1);
     expect(JSON.stringify(result)).not.toContain(PRIVATE);
-    for (const input of [
+    for (const invalid of [
       {},
       { $exception_list: [] },
       { $exception_list: [{ type: PRIVATE }] },
     ])
-      expect(sanitizeException(input)).toBeNull();
+      expect(sanitizeException(invalid, ORIGIN)).toBeNull();
+  });
+
+  it.each([
+    `https://other.example${new URL(SCRIPT).pathname}`,
+    `https://other.example/a.js?u=${SCRIPT}`,
+    `${ORIGIN}/page?u=${SCRIPT}`,
+    `run@${SCRIPT}`,
+  ])('drops an exception whose only frame is in %s', (filename) => {
+    expect(
+      sanitizeException(
+        {
+          $exception_list: [
+            {
+              stacktrace: { frames: [{ colno: 1, filename, lineno: 1 }] },
+              type: 'TypeError',
+            },
+          ],
+        },
+        ORIGIN,
+      ),
+    ).toBeNull();
   });
 });
 
@@ -182,18 +262,21 @@ describe('observeErrors', () => {
     );
   });
 
-  const raise = (name: string): void => {
+  const raise = (column: number): void => {
     listeners.get('error')?.({
-      error: errorWith(`TypeError: x\n    at ${name} (${SCRIPT}:1:1)`, 'x'),
+      error: errorWith(
+        `TypeError: x\n    at run (${SCRIPT}:1:${String(column)})`,
+        'x',
+      ),
     });
   };
 
   it('sends each failure once and at most ten per page load', () => {
-    raise('same');
-    raise('same');
+    raise(100);
+    raise(100);
     expect(send).toHaveBeenCalledOnce();
 
-    for (let index = 0; index < 20; index += 1) raise(`fn${String(index)}`);
+    for (let index = 0; index < 20; index += 1) raise(index);
     expect(send).toHaveBeenCalledTimes(10);
   });
 
@@ -214,7 +297,7 @@ describe('observeErrors', () => {
     });
 
     expect(() => {
-      raise('run');
+      raise(1);
       listeners.get('unhandledrejection')?.({ reason: PRIVATE });
     }).not.toThrow();
   });

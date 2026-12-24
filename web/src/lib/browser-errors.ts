@@ -5,6 +5,24 @@
 
 type ErrorTarget = Pick<Window, 'addEventListener' | 'location'>;
 
+type ExceptionProperties = {
+  readonly $exception_fingerprint: string;
+  readonly $exception_list: readonly [
+    {
+      readonly mechanism: {
+        readonly handled: false;
+        readonly synthetic: false;
+      };
+      readonly stacktrace?: {
+        readonly frames: readonly Frame[];
+        readonly type: 'raw';
+      };
+      readonly type: string;
+      readonly value: string;
+    },
+  ];
+};
+
 type Frame = {
   readonly colno: number;
   readonly filename: string;
@@ -16,7 +34,7 @@ type Frame = {
 
 type Properties = Record<string, unknown>;
 
-type SendException = (properties: Properties) => void;
+type SendException = (properties: ExceptionProperties) => void;
 
 const SERVICE = 'shell';
 const ASSET_PREFIX = '/assets/';
@@ -30,6 +48,9 @@ const MAX_FINGERPRINT_LENGTH = 300;
 
 const TYPE_PATTERN = /^[$A-Z_a-z][\w$]{0,63}$/u;
 const FUNCTION_PATTERN = /^[$A-Z_a-z][\w$.]{0,99}$/u;
+const ASYNC_PREFIX = /^async /u;
+const NEW_PREFIX = /^new /u;
+const URL_START = /https?:\/\//u;
 const POSITION_PATTERN = /^\d{1,9}$/u;
 // Vite appends an eight-character content hash to each file name.
 const BUILD_HASH = /-[\w-]{8}\.js$/u;
@@ -37,12 +58,13 @@ const BUILD_HASH = /-[\w-]{8}\.js$/u;
 const isPosition = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-// Origin and path of a script this site serves, else null.
-const assetUrl = (value: unknown): null | URL => {
+// Origin and path of a script this site built, else null.
+const assetUrl = (value: unknown, origin: string): null | URL => {
   if (typeof value !== 'string') return null;
   try {
     const url = new URL(value);
     return (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.origin === origin &&
       url.pathname.startsWith(ASSET_PREFIX) &&
       url.pathname.endsWith('.js')
       ? url
@@ -52,36 +74,40 @@ const assetUrl = (value: unknown): null | URL => {
   }
 };
 
-// V8 writes `at fn (url:line:column)`, Firefox and Safari `fn@url:line:column`.
+// Splits a stack line into the function name and the location.
+const splitLine = (text: string): null | readonly [string, string] => {
+  // V8: `at fn (url:line:column)` or `at url:line:column`.
+  if (text.startsWith('at ')) {
+    const call = text.slice('at '.length).replace(ASYNC_PREFIX, '');
+    const open = call.lastIndexOf(' (');
+    return open !== -1 && call.endsWith(')')
+      ? [call.slice(0, open).replace(NEW_PREFIX, ''), call.slice(open + 2, -1)]
+      : ['', call];
+  }
+  // Firefox and Safari: `fn@url:line:column` or `url:line:column`.
+  const start = text.search(URL_START);
+  if (start === 0) return ['', text];
+  return start > 0 && text[start - 1] === '@'
+    ? [text.slice(0, start - 1), text.slice(start)]
+    : null;
+};
+
 const parseLine = (line: string, origin: string): Frame | null => {
   const text = line.trim();
-  const start = text.indexOf('http');
-  if (start === -1 || text.length > MAX_LINE_LENGTH) return null;
-  const before = text.slice(0, start);
-  const isV8 = before.startsWith('at ');
-  if (!isV8 && before !== '' && !before.endsWith('@')) return null;
-
-  const end = text.endsWith(')') ? text.length - 1 : text.length;
-  const location = text.slice(start, end);
+  const split = text.length > MAX_LINE_LENGTH ? null : splitLine(text);
+  if (split === null) return null;
+  const [name, location] = split;
   const parts = location.split(':');
   const colno = parts.pop() ?? '';
   const lineno = parts.pop() ?? '';
-  const url = assetUrl(parts.join(':'));
+  const url = assetUrl(parts.join(':'), origin);
   if (
-    url?.origin !== origin ||
+    url === null ||
     !POSITION_PATTERN.test(colno) ||
     !POSITION_PATTERN.test(lineno)
   )
     return null;
 
-  const name = isV8
-    ? before
-        .slice('at '.length)
-        .replace('(', '')
-        .replace('async ', '')
-        .replace('new ', '')
-        .trim()
-    : before.slice(0, -1);
   return {
     colno: Number(colno),
     filename: `${url.origin}${url.pathname}`,
@@ -92,23 +118,39 @@ const parseLine = (line: string, origin: string): Frame | null => {
   };
 };
 
-// V8 stacks begin with the message, which must not be read as frames.
-const stackBody = ({ message, stack = '' }: Error): string => {
-  const header = stack.indexOf(`: ${message}`);
-  return message === '' || header === -1
-    ? stack
-    : stack.slice(header + message.length + 2);
+// V8 stacks begin with `Name: message` or the message alone, which must not be
+// read as frames. The name can differ from error.name, if that was set later.
+const stackBody = (stack: string, message: unknown): string => {
+  if (typeof message !== 'string' || message === '') return stack;
+  const colon = stack.indexOf(': ');
+  const starts = TYPE_PATTERN.test(stack.slice(0, Math.max(0, colon)))
+    ? [0, colon + 2]
+    : [0];
+  for (const start of starts) {
+    const end = start + message.length;
+    if (
+      stack.startsWith(message, start) &&
+      (end === stack.length || stack[end] === '\n')
+    )
+      return stack.slice(end);
+  }
+  return stack;
 };
 
 // Oldest call first, as the PostHog SDK sends them.
-const parseFrames = (error: Error, origin: string): Frame[] =>
-  stackBody(error)
+const parseFrames = (
+  stack: string,
+  message: unknown,
+  origin: string,
+): Frame[] =>
+  stackBody(stack, message)
     .split('\n')
     .slice(0, MAX_LINES)
     .map((line) => parseLine(line, origin))
     .filter((frame) => frame !== null)
     .slice(0, MAX_FRAMES)
-    .toReversed();
+    // eslint-disable-next-line unicorn/no-array-reverse -- Firefox 114, which the build supports, has no toReversed.
+    .reverse();
 
 const fingerprintOf = (type: string, frames: readonly Frame[]): string => {
   const newest = frames.at(-1);
@@ -122,7 +164,7 @@ const fingerprintOf = (type: string, frames: readonly Frame[]): string => {
 const exceptionProperties = (
   type: string,
   frames: readonly Frame[],
-): Properties => ({
+): ExceptionProperties => ({
   $exception_fingerprint: fingerprintOf(type, frames),
   $exception_list: [
     {
@@ -138,19 +180,24 @@ const exceptionProperties = (
 export const describeError = (
   error: Error,
   origin: string,
-): null | Properties => {
-  const frames = parseFrames(error, origin);
-  if (frames.length === 0 && (error.stack ?? '') !== '') return null;
+): ExceptionProperties | null => {
+  // Any code can set these fields to anything.
+  const { message, name, stack } = error as Readonly<
+    Partial<Record<'message' | 'name' | 'stack', unknown>>
+  >;
+  const trace = typeof stack === 'string' ? stack : '';
+  const frames = parseFrames(trace, message, origin);
+  if (trace !== '' && frames.length === 0) return null;
   return exceptionProperties(
-    TYPE_PATTERN.test(error.name) ? error.name : 'Error',
+    typeof name === 'string' && TYPE_PATTERN.test(name) ? name : 'Error',
     frames,
   );
 };
 
-const sanitizeFrame = (value: unknown): Frame | null => {
+const sanitizeFrame = (value: unknown, origin: string): Frame | null => {
   if (typeof value !== 'object' || value === null) return null;
   const frame = value as Properties;
-  const url = assetUrl(frame['filename']);
+  const url = assetUrl(frame['filename'], origin);
   const name = frame['function'];
   const colno = frame['colno'];
   const lineno = frame['lineno'];
@@ -169,7 +216,10 @@ const sanitizeFrame = (value: unknown): Frame | null => {
 };
 
 // Rebuilds the exception fields of an event about to be sent.
-export const sanitizeException = (input: Properties): null | Properties => {
+export const sanitizeException = (
+  input: Properties,
+  origin: string,
+): ExceptionProperties | null => {
   const list: unknown = input['$exception_list'];
   const exception: unknown = Array.isArray(list) ? list[0] : undefined;
   if (typeof exception !== 'object' || exception === null) return null;
@@ -179,17 +229,29 @@ export const sanitizeException = (input: Properties): null | Properties => {
     typeof stacktrace === 'object' && stacktrace !== null
       ? (stacktrace as Properties)['frames']
       : undefined;
-  const frames = Array.isArray(rawFrames)
+  const supplied: readonly unknown[] = Array.isArray(rawFrames)
     ? rawFrames
-        .map((frame) => sanitizeFrame(frame))
-        .filter((frame) => frame !== null)
-        .slice(-MAX_FRAMES)
     : [];
+  const frames = supplied
+    .map((frame) => sanitizeFrame(frame, origin))
+    .filter((frame) => frame !== null)
+    .slice(-MAX_FRAMES);
+  // Only foreign frames: not an error of this site.
+  if (supplied.length > 0 && frames.length === 0) return null;
   const properties = exceptionProperties(type, frames);
-  return String(properties['$exception_fingerprint']).length >
-    MAX_FINGERPRINT_LENGTH
+  return properties.$exception_fingerprint.length > MAX_FINGERPRINT_LENGTH
     ? null
     : properties;
+};
+
+// Tells failures apart within a page load. Unlike the fingerprint it has the
+// position, since most functions of a minified script share a few names.
+const failureKey = (properties: ExceptionProperties): string => {
+  const [{ stacktrace, type }] = properties.$exception_list;
+  const newest = stacktrace?.frames.at(-1);
+  return newest === undefined
+    ? type
+    : `${type}:${newest.filename}:${String(newest.lineno)}:${String(newest.colno)}`;
 };
 
 // Listens for uncaught errors. Each distinct failure is sent once per page
@@ -200,11 +262,11 @@ export const observeErrors = (
 ): void => {
   const reported = new Set<string>();
 
-  const report = (properties: null | Properties): void => {
+  const report = (properties: ExceptionProperties | null): void => {
     if (properties === null || reported.size >= MAX_REPORTS) return;
-    const fingerprint = String(properties['$exception_fingerprint']);
-    if (reported.has(fingerprint)) return;
-    reported.add(fingerprint);
+    const failure = failureKey(properties);
+    if (reported.has(failure)) return;
+    reported.add(failure);
     send(properties);
   };
 

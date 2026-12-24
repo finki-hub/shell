@@ -1,5 +1,5 @@
 /* eslint-disable camelcase -- PostHog wire fields use snake_case. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type BrowserAnalyticsClient,
@@ -12,7 +12,42 @@ const ID = '11111111-1111-4111-8111-111111111111';
 const PRIVATE = 'PRIVATE_TEST_INPUT';
 const REVISION = 'a'.repeat(40);
 
+const sendException = (origin: string) =>
+  sanitizeAnalyticsEvent(
+    {
+      event: '$exception',
+      properties: {
+        $exception_list: [
+          {
+            stacktrace: {
+              frames: [
+                { colno: 1, filename: `${origin}/assets/a.js`, lineno: 1 },
+              ],
+            },
+            type: 'TypeError',
+            value: PRIVATE,
+          },
+        ],
+      },
+      uuid: ID,
+    },
+    'token',
+    REVISION,
+  );
+
 describe('browser analytics privacy boundary', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('sends exceptions with frames of the page origin only', () => {
+    vi.stubGlobal('location', { origin: 'https://shell.example' });
+    expect(sendException('https://shell.example')?.properties).toMatchObject({
+      $exception_list: [{ type: 'TypeError', value: 'Redacted' }],
+    });
+    expect(sendException('https://other.example')).toBeNull();
+  });
+
   it('does nothing for missing or whitespace-only build keys', async () => {
     let loads = 0;
     const controller = createAnalyticsController({
@@ -189,7 +224,7 @@ describe('browser analytics event sanitizer', () => {
         REVISION,
       )?.properties,
     ).not.toHaveProperty('$lib_version');
-    for (const event of ['$exception', '$identify', 'unknown']) {
+    for (const event of ['$identify', 'unknown']) {
       expect(
         sanitizeAnalyticsEvent({ ...input, event }, 'token', REVISION),
       ).toBeNull();

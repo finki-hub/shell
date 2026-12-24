@@ -200,22 +200,17 @@ export const useLabSession = () => {
             if (owned.isCurrent()) setStorage(result.usage);
             return;
           }
-          finish(classifyHubFailure(result.failure), result.failure);
+          // Not the outcome of the start: the terminal reports that.
+          showEnd(classifyHubFailure(result.failure));
         },
         read: () => readStorage(active, owned.signal),
       });
       ownedHandle = startTerminal({
         callbacks: {
-          onEnd: (next) => {
-            finish(next);
-          },
+          onEnd: finish,
           onInput: ownedPoller.markActive,
           onStatus: (next) => {
-            if (!owned.isCurrent() || discardingRef.current) {
-              return;
-            }
-
-            setStatus(SESSION_STATUS[next]);
+            if (!owned.isCurrent()) return;
             if (next === 'running') {
               settleAttempt(() => {
                 captureLabStarted(
@@ -224,6 +219,7 @@ export const useLabSession = () => {
                 );
               });
             }
+            if (!discardingRef.current) setStatus(SESSION_STATUS[next]);
           },
         },
         container: target,
