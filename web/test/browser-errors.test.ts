@@ -316,6 +316,8 @@ describe('native V8 stacks', () => {
 
     expect(describeError(named, ORIGIN)).toBeNull();
     expect(describeError(changed, ORIGIN)).toBeNull();
+    const misplaced = errorWith(`yx\n    at secret (${SCRIPT}:1:1)`, 'x');
+    expect(describeError(misplaced, ORIGIN)).toBeNull();
   });
 
   it('ignores a page URL inside a foreign location', () => {

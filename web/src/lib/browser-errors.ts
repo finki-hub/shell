@@ -51,6 +51,7 @@ const FUNCTION_PATTERN = /^[$A-Z_a-z][\w$.]{0,99}$/u;
 const ASYNC_PREFIX = /^async /u;
 const NEW_PREFIX = /^new /u;
 const V8_FRAME = /^\s+at /u;
+const HEADER_NAME = /^[^:]+: $/u;
 const POSITION_PATTERN = /^\d{1,9}$/u;
 // Vite appends an eight-character content hash to each file name.
 const BUILD_HASH = /-[\w-]{8}\.js$/u;
@@ -132,8 +133,7 @@ const frameLines = (stack: string, message: unknown): string[] => {
   const isExact =
     message === ''
       ? !header.includes(': ') && !V8_FRAME.test(header)
-      : header.endsWith(message) &&
-        (name === '' || name.indexOf(': ') === name.length - 2);
+      : header.endsWith(message) && (name === '' || HEADER_NAME.test(name));
   return isExact
     ? lines.slice(height).filter((line) => V8_FRAME.test(line))
     : [];
