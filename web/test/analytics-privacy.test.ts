@@ -36,7 +36,7 @@ describe('browser analytics privacy boundary', () => {
   it('loads once after an intentional key and emits only the stable protocol marker', async () => {
     type AnalyticsCall = {
       readonly eventName: string;
-      readonly properties: { readonly boundary: 'server_message' };
+      readonly properties: Readonly<Record<string, unknown>>;
       readonly timestamp: Date;
     };
     const load = Promise.withResolvers<BrowserAnalyticsClient>();
@@ -83,7 +83,11 @@ describe('browser analytics privacy boundary', () => {
       capture_heatmaps: false,
       capture_pageleave: false,
       capture_pageview: false,
-      capture_performance: false,
+      capture_performance: {
+        network_timing: false,
+        web_vitals: true,
+        web_vitals_attribution: false,
+      },
       disable_external_dependency_loading: true,
       disable_persistence: true,
       disable_session_recording: true,
@@ -185,7 +189,7 @@ describe('browser analytics event sanitizer', () => {
         REVISION,
       )?.properties,
     ).not.toHaveProperty('$lib_version');
-    for (const event of ['$pageview', '$exception', '$identify', 'unknown']) {
+    for (const event of ['$exception', '$identify', 'unknown']) {
       expect(
         sanitizeAnalyticsEvent({ ...input, event }, 'token', REVISION),
       ).toBeNull();
@@ -201,6 +205,84 @@ describe('browser analytics event sanitizer', () => {
       sanitizeAnalyticsEvent({ ...input, uuid: PRIVATE }, 'token', REVISION),
     ).toBeNull();
     expect(sanitizeAnalyticsEvent(null, 'token', REVISION)).toBeNull();
+  });
+
+  it.each([
+    [
+      '$pageview',
+      { referrer_kind: 'search' },
+      {
+        $current_url: 'https://shell.example/',
+        $host: 'shell.example',
+        $pathname: '/',
+        referrer_kind: 'search',
+      },
+    ],
+    [
+      '$web_vitals',
+      { $web_vitals_LCP_event: PRIVATE, $web_vitals_LCP_value: 900 },
+      {
+        $current_url: 'https://shell.example/',
+        $host: 'shell.example',
+        $pathname: '/',
+        $web_vitals_LCP_value: 900,
+      },
+    ],
+    ['lab_expired', {}, {}],
+    ['lab_reset', {}, {}],
+    ['lab_start_failed', { reason: 'capacity' }, { reason: 'capacity' }],
+    [
+      'lab_started',
+      { duration_ms: 1_200, resumed: true },
+      { duration_ms: 1_200, resumed: true },
+    ],
+  ])('sends only the known fields of %s', (event, fields, expected) => {
+    const result = sanitizeAnalyticsEvent(
+      {
+        event,
+        properties: {
+          ...fields,
+          $browser: 'Firefox',
+          $current_url: `https://shell.example/${PRIVATE}?q=${PRIVATE}`,
+          $device_type: 'Desktop',
+          $os: PRIVATE.repeat(10),
+          message: PRIVATE,
+          username: PRIVATE,
+        },
+        uuid: ID,
+      },
+      'token',
+      REVISION,
+    );
+
+    expect(result?.properties).toEqual({
+      ...expected,
+      $browser: 'Firefox',
+      $device_type: 'Desktop',
+      $geoip_disable: true,
+      $lib: 'web',
+      $process_person_profile: false,
+      analytics_schema_version: 2,
+      app_revision: REVISION,
+      service: 'shell',
+      token: 'token',
+    });
+  });
+
+  it.each([
+    ['lab_start_failed', { reason: PRIVATE }],
+    ['lab_started', { duration_ms: -1, resumed: true }],
+    ['lab_started', { duration_ms: 1, resumed: PRIVATE }],
+    ['$pageview', { $current_url: PRIVATE }],
+    ['$web_vitals', { $current_url: 'https://shell.example/' }],
+  ])('drops %s with invalid fields', (event, properties) => {
+    expect(
+      sanitizeAnalyticsEvent(
+        { event, properties, uuid: ID },
+        'token',
+        REVISION,
+      ),
+    ).toBeNull();
   });
 
   it('contains loader failure without retrying or blocking the caller', async () => {

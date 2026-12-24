@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useLanguage } from '@/hooks/useLanguage';
+import {
+  captureLabExpired,
+  captureLabReset,
+  captureLabStarted,
+  captureLabStartFailed,
+} from '@/lib/analytics';
 import { readConfig } from '@/lib/config';
 import {
   challengeEnd,
@@ -9,6 +15,7 @@ import {
   environmentExpired,
   type SessionEnd,
   spawnStartFailed,
+  startFailureReason,
 } from '@/lib/end-reasons';
 import {
   discardEnvironment,
@@ -16,6 +23,7 @@ import {
   readOrMintEnvironmentToken,
 } from '@/lib/environment';
 import {
+  type HubFailure,
   type LabSession,
   login,
   restartServer,
@@ -123,6 +131,7 @@ export const useLabSession = () => {
     }
     handleRef.current?.teardown();
     handleRef.current = null;
+    captureLabReset();
     discardingRef.current = false;
     recoveryRef.current = null;
     // eslint-disable-next-line require-atomic-updates -- a successful discard invalidates the captured active session
@@ -159,11 +168,29 @@ export const useLabSession = () => {
     let ownedHandle: null | TerminalHandle = null;
     let ownedPoller: null | StoragePoller = null;
 
-    const finish = (next: SessionEnd): void => {
+    const attempt = { resumed: true, settled: false, startedAt: Date.now() };
+
+    // Each attempt reports one outcome; how a running lab ends is not one.
+    const settleAttempt = (report: () => void): void => {
+      if (attempt.settled) return;
+      attempt.settled = true;
+      report();
+    };
+
+    const showEnd = (next: SessionEnd): void => {
       owned.mutate(() => {
         setEnd(next);
         setStatus('ended');
       });
+    };
+
+    const finish = (next: SessionEnd, failure?: HubFailure): void => {
+      if (owned.isCurrent()) {
+        settleAttempt(() => {
+          captureLabStartFailed(startFailureReason(next, failure));
+        });
+      }
+      showEnd(next);
     };
 
     const openTerminal = (active: LabSession, target: HTMLDivElement): void => {
@@ -173,17 +200,29 @@ export const useLabSession = () => {
             if (owned.isCurrent()) setStorage(result.usage);
             return;
           }
-          finish(classifyHubFailure(result.failure));
+          finish(classifyHubFailure(result.failure), result.failure);
         },
         read: () => readStorage(active, owned.signal),
       });
       ownedHandle = startTerminal({
         callbacks: {
-          onEnd: finish,
+          onEnd: (next) => {
+            finish(next);
+          },
           onInput: ownedPoller.markActive,
           onStatus: (next) => {
-            if (owned.isCurrent() && !discardingRef.current) {
-              setStatus(SESSION_STATUS[next]);
+            if (!owned.isCurrent() || discardingRef.current) {
+              return;
+            }
+
+            setStatus(SESSION_STATUS[next]);
+            if (next === 'running') {
+              settleAttempt(() => {
+                captureLabStarted(
+                  Date.now() - attempt.startedAt,
+                  attempt.resumed,
+                );
+              });
             }
           },
         },
@@ -210,7 +249,7 @@ export const useLabSession = () => {
         return false;
       }
       if (result.value.kind === 'failed') {
-        finish(classifyHubFailure(result.value.failure));
+        finish(classifyHubFailure(result.value.failure), result.value.failure);
         return false;
       }
       return true;
@@ -250,20 +289,28 @@ export const useLabSession = () => {
         );
         if (loggedIn.kind === 'stale') return null;
         if (loggedIn.value.kind === 'gone') {
-          finish(environmentExpired());
+          showEnd(environmentExpired());
           forgetEnvironmentToken(identity.token);
-          if (replacedGoneEnvironment) return null;
+          if (replacedGoneEnvironment) {
+            finish(environmentExpired());
+            return null;
+          }
+          captureLabExpired();
           replacedGoneEnvironment = true;
           identity = readOrMintEnvironmentToken();
           continue;
         }
         if (loggedIn.value.kind === 'refused') {
-          finish(classifyLoginFailure(loggedIn.value.failure));
+          finish(
+            classifyLoginFailure(loggedIn.value.failure),
+            loggedIn.value.failure,
+          );
           return null;
         }
         tokenRef.current = identity.token;
         sessionRef.current = loggedIn.value.session;
         setCreated(loggedIn.value.created);
+        attempt.resumed = !loggedIn.value.created;
         return loggedIn.value.session;
       }
     };

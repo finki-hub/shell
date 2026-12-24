@@ -34,6 +34,13 @@ const services = vi.hoisted(() => ({
   startTerminal: vi.fn(),
 }));
 
+const analytics = vi.hoisted(() => ({
+  captureLabExpired: vi.fn(),
+  captureLabReset: vi.fn(),
+  captureLabStarted: vi.fn(),
+  captureLabStartFailed: vi.fn(),
+}));
+
 const poller = vi.hoisted(() => ({
   markActive: vi.fn(),
   refresh: vi.fn(),
@@ -96,6 +103,7 @@ vi.mock('@/hooks/useLanguage', () => ({
     },
   }),
 }));
+vi.mock('@/lib/analytics', () => analytics);
 vi.mock('@/lib/config', () => ({ readConfig: services.readConfig }));
 vi.mock('@/lib/environment', () => ({
   discardEnvironment: services.discardEnvironment,
@@ -251,6 +259,58 @@ describe('useLabSession bootstrap', () => {
       message: null,
       reason: 'environment-expired',
     });
+    expect(analytics.captureLabExpired).toHaveBeenCalledOnce();
+    expect(analytics.captureLabStartFailed).not.toHaveBeenCalled();
+  });
+
+  it('reports a start once, and not how the running lab later ends', async () => {
+    const terminalInput: { current: null | StartTerminalInput } = {
+      current: null,
+    };
+    services.startTerminal.mockImplementationOnce(
+      (input: StartTerminalInput) => {
+        terminalInput.current = input;
+        return terminal;
+      },
+    );
+    await startHook();
+    expect(analytics.captureLabStarted).not.toHaveBeenCalled();
+
+    const callbacks = terminalInput.current?.callbacks;
+    callbacks?.onStatus('running');
+    callbacks?.onStatus('reconnecting');
+    callbacks?.onStatus('running');
+    callbacks?.onEnd({ message: null, reason: 'idle' });
+
+    expect(analytics.captureLabStarted).toHaveBeenCalledOnce();
+    expect(analytics.captureLabStarted).toHaveBeenCalledWith(
+      expect.any(Number),
+      true,
+    );
+    expect(analytics.captureLabStartFailed).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ kind: 'network' }, 'network'],
+    [{ kind: 'malformed' }, 'unknown'],
+    [
+      {
+        error: 'challenge-failed',
+        kind: 'http',
+        message: null,
+        reason: 'private',
+        status: 403,
+      },
+      'challenge-failed',
+    ],
+  ])('reports the refused login %j as %s', async (failure, reason) => {
+    services.login.mockResolvedValue({ failure, kind: 'refused' });
+
+    await startHook();
+
+    expect(analytics.captureLabStartFailed).toHaveBeenCalledExactlyOnceWith(
+      reason,
+    );
   });
 
   it('classifies spawn capacity and synchronous start failure', async () => {
@@ -323,6 +383,7 @@ describe('useLabSession bootstrap', () => {
     discard.resolve(true);
     await expect(replacement).resolves.toBe(true);
     expect(terminal.teardown).toHaveBeenCalledOnce();
+    expect(analytics.captureLabReset).toHaveBeenCalledOnce();
   });
 
   it('starts again locally when no environment was created', async () => {
@@ -339,6 +400,7 @@ describe('useLabSession bootstrap', () => {
     await expect(current.startFresh()).resolves.toBe(true);
 
     expect(renderHook().end).toBeNull();
+    expect(analytics.captureLabReset).not.toHaveBeenCalled();
     expect(services.discardEnvironment).not.toHaveBeenCalled();
   });
 });
