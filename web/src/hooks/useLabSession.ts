@@ -329,8 +329,8 @@ export const useLabSession = () => {
         await begin();
       } catch (error) {
         if (error instanceof Error) {
-          if (owned.isCurrent())
-            finish(classifyHubFailure({ kind: 'network' }));
+          const failure = { kind: 'network' } as const;
+          if (owned.isCurrent()) finish(classifyHubFailure(failure), failure);
           return;
         }
         throw error;

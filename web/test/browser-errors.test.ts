@@ -85,9 +85,7 @@ describe('describeError', () => {
 
   it('reads Firefox and Safari stacks and hides unusual function names', () => {
     const result = describeError(
-      errorWith(
-        `run@${SCRIPT}:1:2\n${PRIVATE} x@${SCRIPT}:3:4\n@${SCRIPT}:5:6`,
-      ),
+      errorWith(`run@${SCRIPT}:1:2\nodd name@${SCRIPT}:3:4\n@${SCRIPT}:5:6`),
       ORIGIN,
     );
 
@@ -300,5 +298,29 @@ describe('observeErrors', () => {
       raise(1);
       listeners.get('unhandledrejection')?.({ reason: PRIVATE });
     }).not.toThrow();
+  });
+});
+
+describe('native V8 stacks', () => {
+  it('never reads a message as a frame', () => {
+    const message = `x\n    at secret (${SCRIPT}:1:1)`;
+    const CustomError = class extends Error {};
+    Object.defineProperty(CustomError.prototype, 'name', {
+      value: 'Custom Error',
+    });
+    const named = new CustomError(message);
+    const changed = new Error(message);
+    // V8 writes the header when the error is made.
+    expect(changed.stack).toContain('at secret');
+    changed.message = 'changed';
+
+    expect(describeError(named, ORIGIN)).toBeNull();
+    expect(describeError(changed, ORIGIN)).toBeNull();
+  });
+
+  it('ignores a page URL inside a foreign location', () => {
+    const stack = `moz-extension://a/b.js?u=@${SCRIPT}:1:2`;
+
+    expect(describeError(errorWith(stack), ORIGIN)).toBeNull();
   });
 });

@@ -50,7 +50,7 @@ const TYPE_PATTERN = /^[$A-Z_a-z][\w$]{0,63}$/u;
 const FUNCTION_PATTERN = /^[$A-Z_a-z][\w$.]{0,99}$/u;
 const ASYNC_PREFIX = /^async /u;
 const NEW_PREFIX = /^new /u;
-const URL_START = /https?:\/\//u;
+const V8_FRAME = /^\s+at /u;
 const POSITION_PATTERN = /^\d{1,9}$/u;
 // Vite appends an eight-character content hash to each file name.
 const BUILD_HASH = /-[\w-]{8}\.js$/u;
@@ -75,28 +75,27 @@ const assetUrl = (value: unknown, origin: string): null | URL => {
 };
 
 // Splits a stack line into the function name and the location.
-const splitLine = (text: string): null | readonly [string, string] => {
+const splitLine = (text: string): readonly [string, string] => {
   // V8: `at fn (url:line:column)` or `at url:line:column`.
   if (text.startsWith('at ')) {
     const call = text.slice('at '.length).replace(ASYNC_PREFIX, '');
-    const open = call.lastIndexOf(' (');
+    const open = call.indexOf(' (');
     return open !== -1 && call.endsWith(')')
       ? [call.slice(0, open).replace(NEW_PREFIX, ''), call.slice(open + 2, -1)]
       : ['', call];
   }
   // Firefox and Safari: `fn@url:line:column` or `url:line:column`.
-  const start = text.search(URL_START);
-  if (start === 0) return ['', text];
-  return start > 0 && text[start - 1] === '@'
-    ? [text.slice(0, start - 1), text.slice(start)]
-    : null;
+  // A colon before the `@` means that it belongs to a URL.
+  const at = text.indexOf('@');
+  return at === -1 || text.slice(0, at).includes(':')
+    ? ['', text]
+    : [text.slice(0, at), text.slice(at + 1)];
 };
 
 const parseLine = (line: string, origin: string): Frame | null => {
   const text = line.trim();
-  const split = text.length > MAX_LINE_LENGTH ? null : splitLine(text);
-  if (split === null) return null;
-  const [name, location] = split;
+  if (text.length > MAX_LINE_LENGTH) return null;
+  const [name, location] = splitLine(text);
   const parts = location.split(':');
   const colno = parts.pop() ?? '';
   const lineno = parts.pop() ?? '';
@@ -118,23 +117,26 @@ const parseLine = (line: string, origin: string): Frame | null => {
   };
 };
 
-// V8 stacks begin with `Name: message` or the message alone, which must not be
-// read as frames. The name can differ from error.name, if that was set later.
-const stackBody = (stack: string, message: unknown): string => {
-  if (typeof message !== 'string' || message === '') return stack;
-  const colon = stack.indexOf(': ');
-  const starts = TYPE_PATTERN.test(stack.slice(0, Math.max(0, colon)))
-    ? [0, colon + 2]
-    : [0];
-  for (const start of starts) {
-    const end = start + message.length;
-    if (
-      stack.startsWith(message, start) &&
-      (end === stack.length || stack[end] === '\n')
-    )
-      return stack.slice(end);
-  }
-  return stack;
+// The frame lines of a stack. V8 starts one with `Name: message`, which must
+// never be read as frames, so a V8 stack is only used below a header that holds
+// exactly this message. Firefox and Safari write no header.
+const frameLines = (stack: string, message: unknown): string[] => {
+  const lines = stack.split('\n');
+  const [first = ''] = lines;
+  if (!first.includes(': ') && lines.every((line) => !V8_FRAME.test(line)))
+    return lines;
+  if (typeof message !== 'string') return [];
+  const height = message.split('\n').length;
+  const header = lines.slice(0, height).join('\n');
+  const name = header.slice(0, header.length - message.length);
+  const isExact =
+    message === ''
+      ? !header.includes(': ') && !V8_FRAME.test(header)
+      : header.endsWith(message) &&
+        (name === '' || name.indexOf(': ') === name.length - 2);
+  return isExact
+    ? lines.slice(height).filter((line) => V8_FRAME.test(line))
+    : [];
 };
 
 // Oldest call first, as the PostHog SDK sends them.
@@ -143,8 +145,7 @@ const parseFrames = (
   message: unknown,
   origin: string,
 ): Frame[] =>
-  stackBody(stack, message)
-    .split('\n')
+  frameLines(stack, message)
     .slice(0, MAX_LINES)
     .map((line) => parseLine(line, origin))
     .filter((frame) => frame !== null)
