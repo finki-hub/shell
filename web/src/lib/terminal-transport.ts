@@ -25,7 +25,8 @@ export type StartTerminalInput = {
 };
 
 export type TerminalCallbacks = {
-  readonly onEnd: (end: SessionEnd) => void;
+  // The failure is what a Hub request behind the end returned.
+  readonly onEnd: (end: SessionEnd, failure?: HubFailure) => void;
   readonly onInput?: () => void;
   readonly onOutput?: () => void;
   readonly onStatus: (status: TerminalStatus) => void;
@@ -293,11 +294,11 @@ export const startTerminal = ({
     }
   };
 
-  const finish = (end: SessionEnd): void => {
+  const finish = (end: SessionEnd, failure?: HubFailure): void => {
     if (live.disposed) return;
     live.ready = false;
     callbacks.onStatus('ended');
-    callbacks.onEnd(end);
+    callbacks.onEnd(end, failure);
   };
 
   const sleep = (ms: number): Promise<void> =>
@@ -356,12 +357,14 @@ export const startTerminal = ({
   const attemptOnce = async (epoch: number): Promise<'ended' | 'retry'> => {
     const resolved = await resolveTerminal(session);
     if (!resolved.ok) {
-      if (live.epoch === epoch) finish(classifyTerminalFailure(resolved.error));
+      if (live.epoch === epoch)
+        finish(classifyTerminalFailure(resolved.error), resolved.error);
       return 'ended';
     }
     const minted = await mintUrlToken(session);
     if (minted.kind !== 'token') {
-      if (live.epoch === epoch) finish(classifyHubFailure(minted.failure));
+      if (live.epoch === epoch)
+        finish(classifyHubFailure(minted.failure), minted.failure);
       return 'ended';
     }
     const outcome = await runSocket(resolved.name, minted.token);

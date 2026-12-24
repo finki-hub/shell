@@ -45,7 +45,7 @@ describe('browser analytics wire format', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends only sanitized protocol failures, including queued ones with their capture time', async () => {
+  it('sends only sanitized events, including queued ones with their capture time', async () => {
     const requests: Array<{ readonly body: unknown; readonly url: string }> =
       [];
     const delivered = Promise.withResolvers<undefined>();
@@ -86,7 +86,7 @@ describe('browser analytics wire format', () => {
     });
     await initialization;
     controller.captureProtocolFailure();
-    posthog.capture('$pageview');
+    posthog.capture('$identify');
     await delivered.promise;
 
     expect(posthog.config.persistence).toBe('memory');
@@ -109,6 +109,7 @@ describe('browser analytics wire format', () => {
       ).toEqual(
         [
           '$device_id',
+          '$device_type',
           '$geoip_disable',
           '$lib',
           '$lib_version',

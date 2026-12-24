@@ -28,6 +28,26 @@ const end = (reason: EndReason, message: null | string = null): SessionEnd => ({
   reason,
 });
 
+// Why an environment did not start, for analytics. 'unreachable' is split into
+// a network failure and everything else; the Hub's message is never included.
+export type StartFailureReason =
+  'network' | 'unknown' | Exclude<EndReason, 'unreachable'>;
+
+export const START_FAILURE_REASONS: ReadonlySet<unknown> =
+  new Set<StartFailureReason>([
+    'network',
+    'unknown',
+    ...END_REASONS.filter((reason) => reason !== 'unreachable'),
+  ]);
+
+export const startFailureReason = (
+  { reason }: SessionEnd,
+  failure?: HubFailure,
+): StartFailureReason => {
+  if (reason !== 'unreachable') return reason;
+  return failure?.kind === 'network' ? 'network' : 'unknown';
+};
+
 // 404, 424, and 503 all indicate idle culling and are recoverable by reconnecting.
 const CULLED_STATUSES: ReadonlySet<number> = new Set([404, 424, 503]);
 

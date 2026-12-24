@@ -263,6 +263,34 @@ describe('terminal transport', () => {
     handle.teardown();
   });
 
+  it.each(['/api/terminals', '/tokens'])(
+    'passes on the failure of a request to %s',
+    async (failing) => {
+      stored.set(TERMINAL_KEY, REMEMBERED);
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>((input) =>
+          requestUrl(input).endsWith(failing)
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : Promise.resolve(Response.json([{ name: REMEMBERED }])),
+        ),
+      );
+      const onEnd = vi.fn();
+      const handle = startTerminal({
+        callbacks: { onEnd, onStatus: vi.fn() },
+        container: { replaceChildren: vi.fn() } as unknown as HTMLDivElement,
+        session: SESSION,
+      });
+      await flush();
+
+      expect(onEnd).toHaveBeenCalledExactlyOnceWith(
+        { message: null, reason: 'unreachable' },
+        { kind: 'network' },
+      );
+      handle.teardown();
+    },
+  );
+
   it('maps disconnect to shell-exited and clears the remembered name', async () => {
     stored.set(TERMINAL_KEY, REMEMBERED);
     vi.stubGlobal(
@@ -288,10 +316,10 @@ describe('terminal transport', () => {
     await flush();
 
     expect(stored.has(TERMINAL_KEY)).toBe(false);
-    expect(onEnd).toHaveBeenCalledWith({
-      message: null,
-      reason: 'shell-exited',
-    });
+    expect(onEnd).toHaveBeenCalledWith(
+      { message: null, reason: 'shell-exited' },
+      undefined,
+    );
     handle.teardown();
   });
 
