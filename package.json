@@ -1,7 +1,7 @@
 {
   "devDependencies": {
     "eslint": "^10.17.0",
-    "eslint-config-imperium": "^5.2.0"
+    "eslint-config-imperium": "^5.3.0"
   },
   "license": "MIT",
   "name": "finki-hub-shell",
