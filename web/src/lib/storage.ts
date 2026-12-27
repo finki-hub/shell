@@ -1,4 +1,4 @@
-import { formatNumber, type Language, languageLocales } from '@/lib/i18n';
+import { formatNumber, type Language } from '@/lib/i18n';
 import { type StorageUsage } from '@/lib/storage-api';
 
 export const storagePercent = (usage: StorageUsage) => {
@@ -23,12 +23,12 @@ export const formatUsage = (usage: StorageUsage, language: Language) => {
   const used = usage.usedBytes / MB;
   const decimals = total < 10 ? 1 : 0;
 
-  const formatter = new Intl.NumberFormat(languageLocales[language], {
+  const options = {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
-  });
+  };
 
-  return `${formatter.format(used)} / ${formatter.format(total)} MB`;
+  return `${formatNumber(used, language, options)} / ${formatNumber(total, language, options)} MB`;
 };
 
 export const formatBytes = (bytes: number, language: Language) => {
@@ -44,10 +44,10 @@ export const formatBytes = (bytes: number, language: Language) => {
 
   const decimals = megabytes < 10 ? 1 : 0;
 
-  const formatted = new Intl.NumberFormat(languageLocales[language], {
+  const formatted = formatNumber(megabytes, language, {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
-  }).format(megabytes);
+  });
 
   return `${formatted} MB`;
 };

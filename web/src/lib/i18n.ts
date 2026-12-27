@@ -31,5 +31,59 @@ export const languageLocales: Record<Language, string> = {
 export const isLanguage = (value: unknown): value is Language =>
   typeof value === 'string' && Object.hasOwn(translations, value);
 
-export const formatNumber = (value: number, language: Language): string =>
-  new Intl.NumberFormat(languageLocales[language]).format(value);
+const NO_BREAK_SPACE = '\u{A0}';
+
+// Chrome ships no Macedonian or Albanian number and date data, so Intl silently
+// falls back to the browser's own locale. Those languages are then formatted as
+// en-US with their own separators. Albanian groups only from five digits.
+const FALLBACK_SEPARATORS: Partial<
+  Record<
+    Language,
+    { decimal: string; group: string; useGrouping: 'auto' | 'min2' }
+  >
+> = {
+  mk: { decimal: ',', group: '.', useGrouping: 'auto' },
+  sq: { decimal: ',', group: NO_BREAK_SPACE, useGrouping: 'min2' },
+};
+
+export const formatNumber = (
+  value: number,
+  language: Language,
+  options?: Intl.NumberFormatOptions,
+): string => {
+  const locale = languageLocales[language];
+  const separators = FALLBACK_SEPARATORS[language];
+  return !separators || Intl.NumberFormat.supportedLocalesOf(locale).length > 0
+    ? new Intl.NumberFormat(locale, options).format(value)
+    : new Intl.NumberFormat('en-US', {
+        ...options,
+        useGrouping: separators.useGrouping,
+      })
+        .formatToParts(value)
+        .map(({ type, value: text }) =>
+          type === 'decimal' || type === 'group' ? separators[type] : text,
+        )
+        .join('');
+};
+
+const pad = (part: number): string => String(part).padStart(2, '0');
+
+export const formatDateTime = (
+  date: Date,
+  language: Language,
+  options?: Intl.DateTimeFormatOptions,
+): string => {
+  const locale = languageLocales[language];
+  const separators = FALLBACK_SEPARATORS[language];
+  if (
+    !separators ||
+    Intl.DateTimeFormat.supportedLocalesOf(locale).length > 0
+  ) {
+    return date.toLocaleString(locale, options);
+  }
+
+  // The year is left out when the caller asks for specific fields without it.
+  const year = options && !options.year ? '' : String(date.getFullYear());
+  const day = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${year}`;
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};

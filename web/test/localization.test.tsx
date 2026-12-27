@@ -6,6 +6,8 @@ import { LanguageProvider } from '@/hooks/LanguageProvider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { type ContentsEntry } from '@/lib/contents-api';
 import {
+  formatDateTime,
+  formatNumber,
   isLanguage,
   type Language,
   languageLocales,
@@ -15,6 +17,8 @@ import { localizeHtml, updatePageMetadata } from '@/lib/page-metadata';
 import { formatBytes, formatUsage } from '@/lib/storage';
 
 import index from '../index.html?raw';
+
+const NO_BREAK_SPACE = '\u{A0}';
 
 const languages = Object.keys(translations).filter(isLanguage);
 
@@ -39,7 +43,10 @@ const Probe = () => {
 };
 
 describe('localization', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it.each(languages)(
     '%s has the same nonempty dictionary shape',
@@ -166,6 +173,20 @@ describe('localization', () => {
       ).toBe(`${decimal.format(1.5)} / ${decimal.format(5)} MB`);
     },
   );
+
+  it('formats Macedonian and Albanian without locale data', () => {
+    vi.spyOn(Intl.NumberFormat, 'supportedLocalesOf').mockReturnValue([]);
+    vi.spyOn(Intl.DateTimeFormat, 'supportedLocalesOf').mockReturnValue([]);
+    // eslint-disable-next-line unicorn/prefer-temporal -- match the browser Date formatter
+    const date = new Date(2_026, 11, 9, 16, 4);
+    expect(formatNumber(1_234.5, 'mk')).toBe('1.234,5');
+    expect(formatNumber(1_234.5, 'sq')).toBe('1234,5');
+    expect(formatNumber(12_345, 'sq')).toBe(`12${NO_BREAK_SPACE}345`);
+    expect(formatDateTime(date, 'mk')).toBe('09.12.2026 16:04');
+    expect(formatDateTime(date, 'mk', { day: 'numeric', month: 'short' })).toBe(
+      '09.12. 16:04',
+    );
+  });
 
   it.each(languages)(
     'uses %s dates and keeps original filenames',
