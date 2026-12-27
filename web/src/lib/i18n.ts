@@ -31,6 +31,8 @@ export const languageLocales: Record<Language, string> = {
 export const isLanguage = (value: unknown): value is Language =>
   typeof value === 'string' && Object.hasOwn(translations, value);
 
+const NO_BREAK_SPACE = '\u{A0}';
+
 // Chrome ships no Macedonian or Albanian number and date data, so Intl silently
 // falls back to the browser's own locale. Those languages are then formatted as
 // en-US with their own separators.
@@ -38,7 +40,7 @@ const FALLBACK_SEPARATORS: Partial<
   Record<Language, { decimal: string; group: string }>
 > = {
   mk: { decimal: ',', group: '.' },
-  sq: { decimal: ',', group: '\u{A0}' },
+  sq: { decimal: ',', group: NO_BREAK_SPACE },
 };
 
 export const formatNumber = (

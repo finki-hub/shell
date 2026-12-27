@@ -18,6 +18,8 @@ import { formatBytes, formatUsage } from '@/lib/storage';
 
 import index from '../index.html?raw';
 
+const NO_BREAK_SPACE = '\u{A0}';
+
 const languages = Object.keys(translations).filter(isLanguage);
 
 const leafEntries = (value: object, prefix = ''): Array<[string, unknown]> =>
@@ -175,7 +177,7 @@ describe('localization', () => {
     // eslint-disable-next-line unicorn/prefer-temporal -- match the browser Date formatter
     const date = new Date(2_026, 11, 9, 16, 4);
     expect(formatNumber(1_234.5, 'mk')).toBe('1.234,5');
-    expect(formatNumber(1_234.5, 'sq')).toBe('1\u{A0}234,5');
+    expect(formatNumber(1_234.5, 'sq')).toBe(`1${NO_BREAK_SPACE}234,5`);
     expect(formatDateTime(date, 'mk')).toBe('09.12.2026 16:04');
     vi.restoreAllMocks();
   });
