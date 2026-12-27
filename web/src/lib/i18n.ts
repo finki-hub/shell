@@ -31,5 +31,49 @@ export const languageLocales: Record<Language, string> = {
 export const isLanguage = (value: unknown): value is Language =>
   typeof value === 'string' && Object.hasOwn(translations, value);
 
-export const formatNumber = (value: number, language: Language): string =>
-  new Intl.NumberFormat(languageLocales[language]).format(value);
+// Chrome ships no Macedonian or Albanian number and date data, so Intl silently
+// falls back to the browser's own locale. Those languages are then formatted as
+// en-US with their own separators.
+const FALLBACK_SEPARATORS: Partial<
+  Record<Language, { decimal: string; group: string }>
+> = {
+  mk: { decimal: ',', group: '.' },
+  sq: { decimal: ',', group: '\u{A0}' },
+};
+
+export const formatNumber = (
+  value: number,
+  language: Language,
+  options?: Intl.NumberFormatOptions,
+): string => {
+  const locale = languageLocales[language];
+  const separators = FALLBACK_SEPARATORS[language];
+  return !separators || Intl.NumberFormat.supportedLocalesOf(locale).length > 0
+    ? new Intl.NumberFormat(locale, options).format(value)
+    : new Intl.NumberFormat('en-US', options)
+        .formatToParts(value)
+        .map(({ type, value: text }) =>
+          type === 'decimal' || type === 'group' ? separators[type] : text,
+        )
+        .join('');
+};
+
+const pad = (part: number): string => String(part).padStart(2, '0');
+
+export const formatDateTime = (
+  date: Date,
+  language: Language,
+  options?: Intl.DateTimeFormatOptions,
+): string => {
+  const locale = languageLocales[language];
+  const separators = FALLBACK_SEPARATORS[language];
+  if (
+    !separators ||
+    Intl.DateTimeFormat.supportedLocalesOf(locale).length > 0
+  ) {
+    return date.toLocaleString(locale, options);
+  }
+
+  const day = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};

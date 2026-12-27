@@ -8,7 +8,7 @@ import {
 
 import { useLanguage } from '@/hooks/useLanguage';
 import { type ContentsEntry } from '@/lib/contents-api';
-import { languageLocales } from '@/lib/i18n';
+import { formatDateTime } from '@/lib/i18n';
 import { formatBytes } from '@/lib/storage';
 
 type EntryRowProps = RowActions & {
@@ -43,7 +43,7 @@ const EntryRow = ({
   const isDirectory = entry.type === 'directory';
   // eslint-disable-next-line unicorn/prefer-temporal -- Temporal is not available in every browser this ships to
   const modified = new Date(entry.modifiedAt);
-  const when = modified.toLocaleString(languageLocales[language], {
+  const when = formatDateTime(modified, language, {
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
@@ -89,7 +89,7 @@ const EntryRow = ({
       </span>
       <span
         className="hidden w-28 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block"
-        title={modified.toLocaleString(languageLocales[language])}
+        title={formatDateTime(modified, language)}
       >
         {when}
       </span>

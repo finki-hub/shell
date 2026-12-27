@@ -6,6 +6,8 @@ import { LanguageProvider } from '@/hooks/LanguageProvider';
 import { useLanguage } from '@/hooks/useLanguage';
 import { type ContentsEntry } from '@/lib/contents-api';
 import {
+  formatDateTime,
+  formatNumber,
   isLanguage,
   type Language,
   languageLocales,
@@ -166,6 +168,17 @@ describe('localization', () => {
       ).toBe(`${decimal.format(1.5)} / ${decimal.format(5)} MB`);
     },
   );
+
+  it('formats Macedonian and Albanian without locale data', () => {
+    vi.spyOn(Intl.NumberFormat, 'supportedLocalesOf').mockReturnValue([]);
+    vi.spyOn(Intl.DateTimeFormat, 'supportedLocalesOf').mockReturnValue([]);
+    // eslint-disable-next-line unicorn/prefer-temporal -- match the browser Date formatter
+    const date = new Date(2_026, 11, 9, 16, 4);
+    expect(formatNumber(1_234.5, 'mk')).toBe('1.234,5');
+    expect(formatNumber(1_234.5, 'sq')).toBe('1\u{A0}234,5');
+    expect(formatDateTime(date, 'mk')).toBe('09.12.2026 16:04');
+    vi.restoreAllMocks();
+  });
 
   it.each(languages)(
     'uses %s dates and keeps original filenames',
