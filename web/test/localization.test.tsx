@@ -43,7 +43,10 @@ const Probe = () => {
 };
 
 describe('localization', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it.each(languages)(
     '%s has the same nonempty dictionary shape',
@@ -177,9 +180,12 @@ describe('localization', () => {
     // eslint-disable-next-line unicorn/prefer-temporal -- match the browser Date formatter
     const date = new Date(2_026, 11, 9, 16, 4);
     expect(formatNumber(1_234.5, 'mk')).toBe('1.234,5');
-    expect(formatNumber(1_234.5, 'sq')).toBe(`1${NO_BREAK_SPACE}234,5`);
+    expect(formatNumber(1_234.5, 'sq')).toBe('1234,5');
+    expect(formatNumber(12_345, 'sq')).toBe(`12${NO_BREAK_SPACE}345`);
     expect(formatDateTime(date, 'mk')).toBe('09.12.2026 16:04');
-    vi.restoreAllMocks();
+    expect(formatDateTime(date, 'mk', { day: 'numeric', month: 'short' })).toBe(
+      '09.12. 16:04',
+    );
   });
 
   it.each(languages)(
